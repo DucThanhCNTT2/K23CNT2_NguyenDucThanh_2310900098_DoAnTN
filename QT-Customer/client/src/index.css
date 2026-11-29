@@ -1,0 +1,8 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-orange: #ea580c;
+  --color-brand-orange-dark: #c2410c;
+  --color-brand-gold: #fbbf24;
+  --color-brand-gold-hover: #f59e0b;
+}
