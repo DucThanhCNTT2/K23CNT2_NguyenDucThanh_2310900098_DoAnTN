@@ -12,6 +12,12 @@ export const createPurchaseOrder = async (req: AuthRequest, res: Response) => {
         if (!supplierId || !items || !items.length) {
             return res.status(400).json({ message: 'Vui lòng cung cấp nhà cung cấp và danh sách sản phẩm nhập!'});
         }
+        for (const item of items) {
+            if (!item.productId || !Number.isInteger(Number(item.quantity)) || Number(item.quantity) <= 0
+                || !Number.isFinite(Number(item.importPrice)) || Number(item.importPrice) < 0) {
+                return res.status(400).json({ message: 'Thông tin sản phẩm nhập kho không hợp lệ!' });
+            }
+        }
 
         let totalAmount = 0;
 

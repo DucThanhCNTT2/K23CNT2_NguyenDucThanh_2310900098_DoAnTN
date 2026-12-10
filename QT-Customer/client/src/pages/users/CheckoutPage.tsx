@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import axios from 'axios';
 import { Link, useNavigate } from 'react-router-dom';
-import axiosClient from '../api/axiosClient';
-import { StoreLayout } from '../components/StoreLayout';
-import { useAuth } from '../context/AuthContext';
-import { useCart } from '../context/CartContext';
+import axiosClient from '../../api/axiosClient';
+import { StoreLayout } from '../../components/StoreLayout';
+import { useAuth } from '../../context/AuthContext';
+import { useCart } from '../../context/CartContext';
 
 const formatVND = (n: number) => `${n.toLocaleString('vi-VN')}đ`;
 

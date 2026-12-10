@@ -1,10 +1,11 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Sparkles, AlertTriangle, ShoppingBag } from 'lucide-react';
-import axiosClient from '../api/axiosClient';
-import type { Category, Product } from '../types';
-import { StoreLayout } from '../components/StoreLayout';
-import { useCart } from '../context/CartContext';
+import axiosClient from '../../api/axiosClient';
+import type { Category, Product } from '../../types';
+import { StoreLayout } from '../../components/StoreLayout';
+import { useCart } from '../../context/CartContext';
+import { resolveProductImage, getProductPlaceholder } from '../../utils/imageFallback';
 
 const formatVND = (n: number) => `${n.toLocaleString('vi-VN')}đ`;
 
@@ -172,11 +173,12 @@ export const HomePage: React.FC = () => {
                       )}
 
                       <img
-                        src={
-                          product.images?.[0] ||
-                          'https://via.placeholder.com/300x300?text=QT+Customer'
-                        }
+                        src={resolveProductImage(product.images, product.name)}
                         alt={product.name}
+                        onError={(e) => {
+                          e.currentTarget.onerror = null;
+                          e.currentTarget.src = getProductPlaceholder(product.name);
+                        }}
                         className="w-full h-full object-contain hover:scale-105 transition"
                       />
                     </Link>

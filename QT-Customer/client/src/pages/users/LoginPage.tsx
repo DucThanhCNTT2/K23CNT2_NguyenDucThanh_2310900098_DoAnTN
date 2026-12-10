@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import axios from 'axios';
 import { Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
-import { StoreLayout } from '../components/StoreLayout';
+import { useAuth } from '../../context/AuthContext';
+import { StoreLayout } from '../../components/StoreLayout';
 
 export const LoginPage: React.FC = () => {
   const { login } = useAuth();
@@ -17,8 +17,8 @@ export const LoginPage: React.FC = () => {
     setError('');
     setSubmitting(true);
     try {
-      await login(identifier.trim(), password);
-      navigate('/');
+      const loggedInUser = await login(identifier.trim(), password);
+      navigate(loggedInUser.role === 'admin' ? '/admin' : '/', { replace: true });
     } catch (err: unknown) {
       setError(
         axios.isAxiosError<{ message?: string }>(err)

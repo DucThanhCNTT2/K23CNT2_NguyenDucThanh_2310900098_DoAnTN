@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import axios from 'axios';
 import { Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
-import { StoreLayout } from '../components/StoreLayout';
+import { useAuth } from '../../context/AuthContext';
+import { StoreLayout } from '../../components/StoreLayout';
 
 export const RegisterPage: React.FC = () => {
   const { register } = useAuth();
@@ -118,6 +118,7 @@ export const RegisterPage: React.FC = () => {
               <input
                 type="password"
                 required
+                minLength={6}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-orange-500"

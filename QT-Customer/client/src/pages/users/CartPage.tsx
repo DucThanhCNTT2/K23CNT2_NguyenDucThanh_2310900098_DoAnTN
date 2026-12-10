@@ -1,8 +1,9 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Trash2, Minus, Plus, ShoppingBag } from 'lucide-react';
-import { StoreLayout } from '../components/StoreLayout';
-import { useCart } from '../context/CartContext';
+import { StoreLayout } from '../../components/StoreLayout';
+import { useCart } from '../../context/CartContext';
+import { resolveProductImage, getProductPlaceholder } from '../../utils/imageFallback';
 
 const formatVND = (n: number) => `${n.toLocaleString('vi-VN')}đ`;
 
@@ -35,11 +36,12 @@ export const CartPage: React.FC = () => {
                   className="bg-white border border-stone-200 rounded-2xl p-4 flex items-center gap-4"
                 >
                   <img
-                    src={
-                      product.images?.[0] ||
-                      'https://via.placeholder.com/120x120?text=QT'
-                    }
+                    src={resolveProductImage(product.images, product.name)}
                     alt={product.name}
+                    onError={(e) => {
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src = getProductPlaceholder(product.name);
+                    }}
                     className="w-20 h-20 object-contain rounded-xl border border-stone-100 p-1 bg-white"
                   />
                   <div className="flex-1 min-w-0">

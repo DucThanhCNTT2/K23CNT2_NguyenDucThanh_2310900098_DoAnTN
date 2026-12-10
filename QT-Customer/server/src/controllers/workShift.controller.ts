@@ -2,9 +2,6 @@ import { Request ,Response } from 'express';
 import { WorkShift } from '../models/WorkShift.model';
 import { Order } from '../models/Order.model';
 import { AuthRequest } from '../middlewares/auth.middleware';
-import { Types } from 'mongoose';
-import { json } from 'node:stream/consumers';
-
 //1 Mở ca làm việc
 export const openShift = async (req: AuthRequest, res: Response) => {
     try{
@@ -53,6 +50,9 @@ export const closeShift = async (req: AuthRequest, res: Response) => {
         }
         if (shift.status === 'Closed') {
             return res.status(400).json({ message: 'Ca làm việc này đã được chốt trước đó!' });
+        }
+        if (req.user?.role === 'staff' && String(shift.staffId) !== req.user.id) {
+            return res.status(403).json({ message: 'Bạn không thể chốt ca làm việc của nhân viên khác!' });
         }
 
         const endTime = new Date();

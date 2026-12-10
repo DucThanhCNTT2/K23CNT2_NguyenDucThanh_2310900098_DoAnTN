@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { ArrowLeft, Minus, Plus, AlertTriangle, CheckCircle2 } from 'lucide-react';
-import axiosClient from '../api/axiosClient';
-import type { Product } from '../types';
-import { StoreLayout } from '../components/StoreLayout';
-import { useCart } from '../context/CartContext';
+import axiosClient from '../../api/axiosClient';
+import type { Product } from '../../types';
+import { StoreLayout } from '../../components/StoreLayout';
+import { useCart } from '../../context/CartContext';
+import { getProductPlaceholder } from '../../utils/imageFallback';
 
 const formatVND = (n: number) => `${n.toLocaleString('vi-VN')}đ`;
 
@@ -57,10 +58,16 @@ export const ProductDetailPage: React.FC = () => {
     );
   }
 
-  const images =
-    product.images && product.images.length > 0
-      ? product.images
-      : ['https://via.placeholder.com/500x500?text=QT+Customer'];
+  const validImages = (product.images || []).filter((url) => {
+    if (!url) return false;
+    const trimmed = url.trim();
+    return (
+      trimmed.startsWith('/images/') ||
+      (trimmed.startsWith('http') && trimmed.includes('.') && !trimmed.includes('example.com')) ||
+      (trimmed.startsWith('data:image/') && trimmed !== 'data:image/jpeg;base64')
+    );
+  });
+  const images = validImages.length > 0 ? validImages : [getProductPlaceholder(product.name)];
 
   const hasDiscount =
     product.originalPrice && product.originalPrice > product.price;
@@ -103,6 +110,10 @@ export const ProductDetailPage: React.FC = () => {
               <img
                 src={images[selectedImage]}
                 alt={product.name}
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = getProductPlaceholder(product.name);
+                }}
                 className="max-h-full max-w-full object-contain"
               />
             </div>
@@ -120,7 +131,15 @@ export const ProductDetailPage: React.FC = () => {
                         : 'border-stone-200'
                     }`}
                   >
-                    <img src={img} alt="" className="w-full h-full object-contain" />
+                    <img
+                      src={img}
+                      alt=""
+                      onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = getProductPlaceholder(product.name);
+                      }}
+                      className="w-full h-full object-contain"
+                    />
                   </button>
                 ))}
               </div>

@@ -16,6 +16,9 @@ const createSlug = (str: string) => {
 export const createCategory = async (req: Request, res: Response) => {
     try {
         const { name, description } = req.body;
+        if (!name || !String(name).trim()) {
+            return res.status(400).json({ message: 'Vui lòng nhập tên danh mục!' });
+        }
         const slug = createSlug(name);
 
         const existingCategory = await Category.findOne({ slug});

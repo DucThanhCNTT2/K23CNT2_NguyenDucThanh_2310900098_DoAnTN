@@ -4,7 +4,6 @@ import { Product } from '../models/Product.model';
 import { Voucher } from '../models/Voucher.model';
 import { User } from '../models/User.model';
 import { AuthRequest } from '../middlewares/auth.middleware';
-import { populate } from 'dotenv';
 
 //1 Tạo hóa đơn bán hàng POS / đơn hàng mới
 export const createOrder = async (req: AuthRequest, res: Response) => {
@@ -15,30 +14,47 @@ export const createOrder = async (req: AuthRequest, res: Response) => {
             shippingAddress,
             voucherCode,
             paymentMethod,
-            isPOS
+            isPOS,
+            customerName,
+            phone,
         } = req.body;
 
         if (!orderItems || orderItems.length === 0) {
             return res.status(400).json({ message: 'Danh sách sản phẩm trong đơn hàng không được trống!' });
         }
 
+        if (isPOS && !['admin', 'staff'].includes(req.user?.role || '')) {
+            return res.status(403).json({ message: 'Chỉ nhân viên hoặc quản trị viên mới được tạo hóa đơn POS!' });
+        }
+
+        const quantityByProduct = new Map<string, number>();
+        for (const item of orderItems) {
+            if (!item.productId || !Number.isInteger(Number(item.quantity)) || Number(item.quantity) <= 0) {
+                return res.status(400).json({ message: 'Sản phẩm hoặc số lượng trong đơn hàng không hợp lệ!' });
+            }
+            const productId = String(item.productId);
+            quantityByProduct.set(productId, (quantityByProduct.get(productId) || 0) + Number(item.quantity));
+        }
+
         let totalPrice = 0;
         const processedItems = [];
 
         //Bước A: Kiểm tra tồn kho và tính tổng tiền gốc
-        for (const item of orderItems) {
-            const product = await Product.findById(item.productId);
+        for (const [productId, quantity] of quantityByProduct.entries()) {
+            const product = await Product.findById(productId);
             if (!product) {
-                return res.status(404).json({ message: 'Không tìm thấy sản phẩm ID: ${item.productId}' });
+                return res.status(404).json({ message: `Không tìm thấy sản phẩm ID: ${productId}` });
             }
-            if (product.stock < item.quantity) {
-                return res.status(400).json({ message: 'Sản phẩm "${product.name}" không đủ số lượng tồn kho (Còn lại: ${product.stock})!', });
+            if (product.stock < quantity) {
+                return res.status(400).json({
+                    message: `Sản phẩm "${product.name}" không đủ số lượng tồn kho (Còn lại: ${product.stock})!`,
+                });
             }
 
-            totalPrice += product.price * item.quantity;
+            totalPrice += product.price * quantity;
             processedItems.push({
                 productId: product._id,
-                quantity: item.quantity,
+                quantity,
                 price: product.price,
             });
         }
@@ -61,12 +77,15 @@ export const createOrder = async (req: AuthRequest, res: Response) => {
                 return res.status(400).json({ message: 'Mã giảm giá đã hết lượt sử dụng!' });
             }
             if (totalPrice < voucher.minOrderValue) {
-                return res.status(400).json({ message: 'Đơn hàng tối thiểu phải đạt ${voucher.minOrderValue.toLocaleString()}đ để áp dụng mã này!', });
+                return res.status(400).json({
+                    message: `Đơn hàng tối thiểu phải đạt ${voucher.minOrderValue.toLocaleString()}đ để áp dụng mã này!`,
+                });
             }
 
             //Kiểm tra điều kiện đối tượng hội viên
             if (voucher.targetRole === 'member') {
-                const customer = customerId ? await User.findById(customerId) : null;
+                const orderCustomerId = isPOS ? customerId : req.user?.id;
+                const customer = orderCustomerId ? await User.findById(orderCustomerId) : null;
                 if (!customer || customer.role !== 'member') {
                     return res.status(403).json({ message: 'Mã giảm giá này chỉ dành riêng cho Hội viên thân thiết!' });
                 }
@@ -91,10 +110,25 @@ export const createOrder = async (req: AuthRequest, res: Response) => {
 
         //Bước C: Tạo đơn
         //Nếu bán tại quầy: mặc định status là đã thanh toán và hoàn thành
+        const orderCustomerId = isPOS ? customerId : req.user?.id;
+        if (!orderCustomerId) {
+            return res.status(400).json({ message: 'Không xác định được khách hàng của đơn hàng!' });
+        }
+
+        const normalizedShippingAddress = isPOS
+            ? undefined
+            : typeof shippingAddress === 'string'
+                ? {
+                    fullName: customerName ? String(customerName).trim() : undefined,
+                    phone: phone ? String(phone).trim() : undefined,
+                    address: String(shippingAddress).trim(),
+                }
+                : shippingAddress;
+
         const newOrder = new Order({
-            userId: customerId || req.user?.id,
+            userId: orderCustomerId,
             orderItems: processedItems,
-            shippingAddress: isPOS ? undefined : shippingAddress,
+            shippingAddress: normalizedShippingAddress,
             totalPrice,
             discountAmount,
             finalPrice,
@@ -114,12 +148,12 @@ export const createOrder = async (req: AuthRequest, res: Response) => {
         }
 
         //Bước E: Cộng điểm tích lũy cho hội viên (10.000đ = 1 điểm)
-        if (customerId) {
-            const customer = await User.findById(customerId);
+        if (orderCustomerId) {
+            const customer = await User.findById(orderCustomerId);
             if (customer && customer.role === 'member') {
                 const earnedPoints = Math.floor(finalPrice / 10000);
                 if (earnedPoints > 0) {
-                    await User.findByIdAndUpdate(customerId, {
+                    await User.findByIdAndUpdate(orderCustomerId, {
                         $inc: {loyaltyPoints: earnedPoints},
                     });
                 }
@@ -169,6 +203,14 @@ export const updateOrderStatus = async (req: Request, res: Response) => {
     try{
         const{id} = req.params;
         const{orderStatus, paymentStatus} = req.body;
+        const validOrderStatuses = ['Pending', 'Processing', 'Shipping', 'Delivered', 'Cancelled'];
+        const validPaymentStatuses = ['Pending', 'Paid'];
+        if (orderStatus && !validOrderStatuses.includes(orderStatus)) {
+            return res.status(400).json({ message: 'Trạng thái đơn hàng không hợp lệ!' });
+        }
+        if (paymentStatus && !validPaymentStatuses.includes(paymentStatus)) {
+            return res.status(400).json({ message: 'Trạng thái thanh toán không hợp lệ!' });
+        }
 
         const order = await Order.findById(id);
         if (!order) {

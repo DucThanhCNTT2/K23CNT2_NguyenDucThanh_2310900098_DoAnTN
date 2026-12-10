@@ -15,6 +15,15 @@ const createSlug = (str: string) => {
 export const createProduct = async (req: Request, res: Response) => {
     try {
         const { name, categoryId, price, stock, images, description, isFeatured } = req.body;
+        if (!name || !String(name).trim() || !categoryId) {
+            return res.status(400).json({ message: 'Vui lòng nhập tên, danh mục và các thông tin bắt buộc!' });
+        }
+        if (!Number.isFinite(Number(price)) || Number(price) < 0) {
+            return res.status(400).json({ message: 'Giá sản phẩm không hợp lệ!' });
+        }
+        if (!Number.isInteger(Number(stock)) || Number(stock) < 0) {
+            return res.status(400).json({ message: 'Số lượng tồn kho không hợp lệ!' });
+        }
         const slug = createSlug(name);
 
         const existingProduct = await Product.findOne({ slug });

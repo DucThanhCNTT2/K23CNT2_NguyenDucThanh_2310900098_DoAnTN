@@ -1,8 +1,6 @@
 import { Request, Response } from 'express';
 import { Voucher } from '../models/Voucher.model';
 import { User } from '../models/User.model';
-import { match } from 'node:assert';
-
 //1 Tạo voucher mới
 export const createVoucher = async (req: Request, res: Response) => {
     try{
@@ -68,7 +66,13 @@ export const validateVoucher = async (req: Request, res: Response) => {
         }
 
         if (voucher.usedCount >= voucher.usageLimit) {
-            return res.status(400).json({ message: `Đơn hàng tối thiểu phải từ ${voucher.minOrderValue.toLocaleString()}đ để áp dụng voucher!` });
+            return res.status(400).json({ message: 'Voucher đã hết lượt sử dụng!' });
+        }
+
+        if (Number(orderTotal) < voucher.minOrderValue) {
+            return res.status(400).json({
+                message: `Đơn hàng tối thiểu phải từ ${voucher.minOrderValue.toLocaleString()}đ để áp dụng voucher!`
+            });
         }
 
         if (voucher.targetRole === 'member') {

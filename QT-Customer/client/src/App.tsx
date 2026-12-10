@@ -1,13 +1,19 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
-import { HomePage } from './pages/HomePage';
-import { LoginPage } from './pages/LoginPage';
-import { RegisterPage } from './pages/RegisterPage';
-import { ProductDetailPage } from './pages/ProductDetailPage';
-import { CartPage } from './pages/CartPage';
-import { ProfilePage } from './pages/ProfilePage';
-import { CheckoutPage } from './pages/CheckoutPage';
+import { HomePage } from './pages/users/HomePage';
+import { LoginPage } from './pages/users/LoginPage';
+import { RegisterPage } from './pages/users/RegisterPage';
+import { ProductDetailPage } from './pages/users/ProductDetailPage';
+import { CartPage } from './pages/users/CartPage';
+import { ProfilePage } from './pages/users/ProfilePage';
+import { CheckoutPage } from './pages/users/CheckoutPage';
+import { AdminRoute } from './components/AdminRoute';
+import { AdminOverviewPage } from './pages/admin/AdminOverviewPage';
+import { AdminProductsPage } from './pages/admin/AdminProductsPage';
+import { AdminInventoryPage } from './pages/admin/AdminInventoryPage';
+import { AdminVouchersPage } from './pages/admin/AdminVouchersPage';
+import { AdminUsersPage } from './pages/admin/AdminUsersPage';
 
 export function App() {
   return (
@@ -23,6 +29,46 @@ export function App() {
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/checkout" element={<CheckoutPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
+            <Route
+              path="/admin"
+              element={
+                <AdminRoute>
+                  <AdminOverviewPage />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/admin/products"
+              element={
+                <AdminRoute>
+                  <AdminProductsPage />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/admin/inventory"
+              element={
+                <AdminRoute>
+                  <AdminInventoryPage />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/admin/vouchers"
+              element={
+                <AdminRoute>
+                  <AdminVouchersPage />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/admin/users"
+              element={
+                <AdminRoute>
+                  <AdminUsersPage />
+                </AdminRoute>
+              }
+            />
           </Routes>
         </BrowserRouter>
       </CartProvider>
