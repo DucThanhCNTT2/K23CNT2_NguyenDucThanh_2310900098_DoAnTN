@@ -84,7 +84,7 @@ export const createOrder = async (req: AuthRequest, res: Response) => {
         let totalPrice = 0;
         const processedItems = [];
 
-        //Bước A: Kiểm tra tồn kho và tính tổng tiền gốc
+        //Kiểm tra tồn kho và tính tổng tiền gốc
         for (const [productId, quantity] of quantityByProduct.entries()) {
             const product = await Product.findById(productId);
             if (!product) {
@@ -104,7 +104,7 @@ export const createOrder = async (req: AuthRequest, res: Response) => {
             });
         }
 
-        //Bước B: Kiểm tra và áp dụng voucher(nếu có)
+        //Kiểm tra và áp dụng voucher(nếu có)
         let discountAmount = 0;
         let appliedVoucherId = undefined;
 
@@ -156,7 +156,7 @@ export const createOrder = async (req: AuthRequest, res: Response) => {
         }
         const finalPrice = Math.max(0, totalPrice - discountAmount);
 
-        //Bước C: Tạo đơn
+        //Tạo đơn
         //Nếu bán tại quầy: mặc định status là đã thanh toán và hoàn thành
         const orderCustomerId = isPOS ? posCustomer?._id : req.user?.id;
         if (!isPOS && !orderCustomerId) {
@@ -188,14 +188,14 @@ export const createOrder = async (req: AuthRequest, res: Response) => {
 
         await newOrder.save();
 
-        //Bước D: Trừ số lượng tồn kho
+        //Trừ số lượng tồn kho
         for (const item of processedItems) {
             await Product.findByIdAndUpdate(item.productId, {
                 $inc: { stock: -item.quantity},
             });
         }
 
-        //Bước E: Cộng điểm tích lũy cho hội viên (10.000đ = 1 điểm)
+        //Cộng điểm tích lũy cho hội viên (10.000đ = 1 điểm)
         if (orderCustomerId) {
             const customer = await User.findById(orderCustomerId);
             if (customer && customer.role === 'member') {

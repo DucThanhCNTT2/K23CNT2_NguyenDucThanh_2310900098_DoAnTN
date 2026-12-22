@@ -178,7 +178,7 @@ export const updateProfile = async (req: AuthRequest, res: Response) => {
     }
 };
 
-//4 Quản trị: lấy danh sách tài khoản
+//4 Lấy danh sách tài khoản
 export const getUsers = async (_req: AuthRequest, res: Response) => {
     try {
         const users = await User.find().select('-password').sort({ createdAt: -1 });
@@ -188,7 +188,7 @@ export const getUsers = async (_req: AuthRequest, res: Response) => {
     }
 };
 
-//5 Quản trị: tạo tài khoản nhân viên hoặc hội viên
+//5 Admin: Tạo tài khoản nhân viên hoặc hội viên
 export const createUser = async (req: AuthRequest, res: Response) => {
     try {
         const { name, phone, email, address, password, role } = req.body;
@@ -245,7 +245,7 @@ export const createUser = async (req: AuthRequest, res: Response) => {
     }
 };
 
-//6 Quản trị: cập nhật vai trò tài khoản
+//6 Admin: Cập nhật vai trò tài khoản
 export const updateUserRole = async (req: AuthRequest, res: Response) => {
     try {
         const { role } = req.body;
@@ -269,7 +269,7 @@ export const updateUserRole = async (req: AuthRequest, res: Response) => {
     }
 };
 
-//7 Quản trị: xóa tài khoản
+//7 Admin: Xóa tài khoản
 export const deleteUser = async (req: AuthRequest, res: Response) => {
     try {
         if (req.params.id === req.user?.id) {
