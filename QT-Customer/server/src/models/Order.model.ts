@@ -7,7 +7,7 @@ export interface IOrderItem {
 }
 
 export interface IOrder extends Document {
-  userId: Schema.Types.ObjectId;
+  userId?: Schema.Types.ObjectId;
   orderItems: IOrderItem[];
   shippingAddress?: {
     fullName: string;
@@ -27,7 +27,7 @@ export interface IOrder extends Document {
 
 const orderSchema = new Schema<IOrder>(
   {
-    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: false },
     orderItems: [
       {
         productId: { type: Schema.Types.ObjectId, ref: 'Product', required: true },

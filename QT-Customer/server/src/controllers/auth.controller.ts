@@ -268,3 +268,21 @@ export const updateUserRole = async (req: AuthRequest, res: Response) => {
         return res.status(500).json({ message: 'Lỗi server!', error: error.message });
     }
 };
+
+//7 Quản trị: xóa tài khoản
+export const deleteUser = async (req: AuthRequest, res: Response) => {
+    try {
+        if (req.params.id === req.user?.id) {
+            return res.status(400).json({ message: 'Không thể xóa tài khoản đang đăng nhập!' });
+        }
+
+        const user = await User.findByIdAndDelete(req.params.id);
+        if (!user) {
+            return res.status(404).json({ message: 'Không tìm thấy tài khoản!' });
+        }
+
+        return res.status(200).json({ message: 'Xóa tài khoản thành công!' });
+    } catch (error: any) {
+        return res.status(500).json({ message: 'Lỗi server!', error: error.message });
+    }
+};

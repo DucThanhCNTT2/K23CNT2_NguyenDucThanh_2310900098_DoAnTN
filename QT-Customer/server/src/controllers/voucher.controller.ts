@@ -1,6 +1,27 @@
 import { Request, Response } from 'express';
 import { Voucher } from '../models/Voucher.model';
 import { User } from '../models/User.model';
+
+const findCustomerByIdentifier = async (identifier?: unknown, legacyCustomerId?: unknown) => {
+    const normalizedIdentifier = typeof identifier === 'string' ? identifier.trim() : '';
+
+    if (normalizedIdentifier) {
+        const customer = await User.findOne({
+            $or: [
+                { phone: normalizedIdentifier },
+                { email: normalizedIdentifier.toLowerCase() },
+            ],
+        });
+        if (customer) return customer;
+    }
+
+    if (typeof legacyCustomerId === 'string' && /^[0-9a-fA-F]{24}$/.test(legacyCustomerId)) {
+        return User.findById(legacyCustomerId);
+    }
+
+    return null;
+};
+
 //1 Tạo voucher mới
 export const createVoucher = async (req: Request, res: Response) => {
     try{
@@ -10,6 +31,28 @@ export const createVoucher = async (req: Request, res: Response) => {
         } = req.body;
 
         const normalizedCode = code?.toUpperCase().trim();
+        if (!normalizedCode) {
+            return res.status(400).json({ message: 'Vui lòng nhập mã voucher!' });
+        }
+        if (!['fixed', 'percentage'].includes(discountType)) {
+            return res.status(400).json({ message: 'Loại giảm giá không hợp lệ!' });
+        }
+        if (!Number.isFinite(Number(discountValue)) || Number(discountValue) < 0) {
+            return res.status(400).json({ message: 'Giá trị giảm giá không hợp lệ!' });
+        }
+        if (discountType === 'percentage' && Number(discountValue) > 100) {
+            return res.status(400).json({ message: 'Giá trị giảm theo phần trăm không được vượt quá 100%!' });
+        }
+        if (!Number.isFinite(Number(usageLimit)) || Number(usageLimit) < 1) {
+            return res.status(400).json({ message: 'Giới hạn lượt sử dụng không hợp lệ!' });
+        }
+        if (!startDate || !endDate || Number.isNaN(new Date(startDate).getTime()) || Number.isNaN(new Date(endDate).getTime())) {
+            return res.status(400).json({ message: 'Thời gian hiệu lực voucher không hợp lệ!' });
+        }
+        if (new Date(endDate).getTime() <= new Date(startDate).getTime()) {
+            return res.status(400).json({ message: 'Ngày kết thúc phải sau ngày bắt đầu!' });
+        }
+
         const existing = await Voucher.findOne({ code: normalizedCode });
         if (existing) {
             return res.status(400).json({ message: 'Mã voucher này đã tồn tại!' });
@@ -17,14 +60,18 @@ export const createVoucher = async (req: Request, res: Response) => {
 
         const voucher = new Voucher({
             code: normalizedCode,
-            description,
+            description: typeof description === 'string' && description.trim()
+                ? description.trim()
+                : `Voucher ${normalizedCode}`,
             discountType,
-            discountValue,
-            minOrderValue,
-            maxDiscountAmount,
-            startDate,
-            endDate,
-            usageLimit,
+            discountValue: Number(discountValue),
+            minOrderValue: Number(minOrderValue || 0),
+            maxDiscountAmount: maxDiscountAmount !== undefined && maxDiscountAmount !== ''
+                ? Number(maxDiscountAmount)
+                : undefined,
+            startDate: new Date(startDate),
+            endDate: new Date(endDate),
+            usageLimit: Number(usageLimit),
             targetRole: targetRole || 'member',
             isActive: isActive !== undefined ? isActive : true,
         });
@@ -49,7 +96,7 @@ export const getVouchers = async (req: Request, res: Response) => {
 //3 Kiểm tra tính hợp lệ và tính số tiền giảm trước khi thanh toán
 export const validateVoucher = async (req: Request, res: Response) => {
     try{
-        const { code, orderTotal = 0, customerId} = req.body;
+        const { code, orderTotal = 0, customerId, customerIdentifier } = req.body;
 
         if (!code) {
             return res.status(400).json({ message: 'Vui lòng nhập mã voucher!' });
@@ -76,7 +123,7 @@ export const validateVoucher = async (req: Request, res: Response) => {
         }
 
         if (voucher.targetRole === 'member') {
-            const customer = customerId ? await User.findById(customerId) : null;
+            const customer = await findCustomerByIdentifier(customerIdentifier, customerId);
             if (!customer || customer.role !== 'member') {
                 return res.status(403).json({ message: 'Voucher này chỉ áp dụng cho Hội viên (member)!' });
             }

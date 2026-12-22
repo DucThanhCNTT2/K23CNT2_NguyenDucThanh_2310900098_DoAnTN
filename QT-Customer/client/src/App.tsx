@@ -14,6 +14,10 @@ import { AdminProductsPage } from './pages/admin/AdminProductsPage';
 import { AdminInventoryPage } from './pages/admin/AdminInventoryPage';
 import { AdminVouchersPage } from './pages/admin/AdminVouchersPage';
 import { AdminUsersPage } from './pages/admin/AdminUsersPage';
+import { StaffRoute } from './components/StaffRoute';
+import { StaffPosPage } from './pages/staff/StaffPosPage';
+import { StaffShiftsPage } from './pages/staff/StaffShiftsPage';
+import { StaffPurchasePage } from './pages/staff/StaffPurchasePage';
 
 export function App() {
   return (
@@ -67,6 +71,30 @@ export function App() {
                 <AdminRoute>
                   <AdminUsersPage />
                 </AdminRoute>
+              }
+            />
+            <Route
+              path="/staff"
+              element={
+                <StaffRoute>
+                  <StaffPosPage />
+                </StaffRoute>
+              }
+            />
+            <Route
+              path="/staff/shifts"
+              element={
+                <StaffRoute>
+                  <StaffShiftsPage />
+                </StaffRoute>
+              }
+            />
+            <Route
+              path="/staff/purchase-orders"
+              element={
+                <StaffRoute>
+                  <StaffPurchasePage />
+                </StaffRoute>
               }
             />
           </Routes>

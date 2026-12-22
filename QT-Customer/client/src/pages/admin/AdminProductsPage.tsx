@@ -23,7 +23,6 @@ export const AdminProductsPage: React.FC = () => {
   const [editName, setEditName] = useState('');
   const [editCategoryId, setEditCategoryId] = useState('');
   const [editPrice, setEditPrice] = useState('');
-  const [editOriginalPrice, setEditOriginalPrice] = useState('');
   const [editStock, setEditStock] = useState('0');
   const [editDescription, setEditDescription] = useState('');
   const [editImagesText, setEditImagesText] = useState('');
@@ -31,32 +30,22 @@ export const AdminProductsPage: React.FC = () => {
   const [name, setName] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [price, setPrice] = useState('');
-  const [originalPrice, setOriginalPrice] = useState('');
   const [stock, setStock] = useState('0');
   const [description, setDescription] = useState('');
   const [imagesText, setImagesText] = useState('');
   const [selectedImages, setSelectedImages] = useState<string[]>([]);
-  const [publicImages, setPublicImages] = useState<string[]>([]);
-
   const [catName, setCatName] = useState('');
   const [catDesc, setCatDesc] = useState('');
 
   const loadData = useCallback(async () => {
-    const [prodRes, catRes, publicImageRes] = await Promise.all([
+    const [prodRes, catRes] = await Promise.all([
       axiosClient.get('/products').catch(() => ({ data: [] })),
       axiosClient.get('/categories').catch(() => ({ data: [] })),
-      axios.get('/images/products/index.json').catch(() => ({
-        data: ['/images/products/coca-nguyen-ban-330ml.jpg'],
-      })),
     ]);
     const prods = Array.isArray(prodRes.data) ? prodRes.data : prodRes.data.products || [];
     const cats = Array.isArray(catRes.data) ? catRes.data : catRes.data.categories || [];
-    const localImages = Array.isArray(publicImageRes.data)
-      ? publicImageRes.data.filter((url): url is string => typeof url === 'string')
-      : ['/images/products/coca-nguyen-ban-330ml.jpg'];
     setProducts(prods);
     setCategories(cats);
-    setPublicImages(localImages);
     setCategoryId((current) => current || cats[0]?._id || '');
   }, []);
 
@@ -74,14 +63,12 @@ export const AdminProductsPage: React.FC = () => {
     setEditName('');
     setEditCategoryId('');
     setEditPrice('');
-    setEditOriginalPrice('');
     setEditStock('0');
     setEditDescription('');
     setEditImagesText('');
     setEditSelectedImages([]);
     setName('');
     setPrice('');
-    setOriginalPrice('');
     setStock('0');
     setDescription('');
     setImagesText('');
@@ -97,7 +84,6 @@ export const AdminProductsPage: React.FC = () => {
       typeof p.categoryId === 'object' && p.categoryId ? p.categoryId._id : p.categoryId || ''
     );
     setEditPrice(String(p.price));
-    setEditOriginalPrice(p.originalPrice ? String(p.originalPrice) : '');
     setEditStock(String(p.stock));
     setEditDescription(p.description || '');
     setEditImagesText((p.images || []).join('\n'));
@@ -150,26 +136,10 @@ export const AdminProductsPage: React.FC = () => {
     setEditSelectedImages((current) => [...current, ...dataUrls]);
   };
 
-  const togglePublicImage = (url: string) => {
-    setSelectedImages((current) =>
-      current.includes(url)
-        ? current.filter((item) => item !== url)
-        : [...current, url]
-    );
-  };
-
-  const toggleEditPublicImage = (url: string) => {
-    setEditSelectedImages((current) =>
-      current.includes(url)
-        ? current.filter((item) => item !== url)
-        : [...current, url]
-    );
-  };
-
   const handleSubmitProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     const images = imagesText
-      .split(/[\n,]/)
+      .split(/\r?\n/)
       .map((u) => u.trim())
       .filter(Boolean);
     const combinedImages = [...images, ...selectedImages]
@@ -179,7 +149,6 @@ export const AdminProductsPage: React.FC = () => {
       name: name.trim(),
       categoryId: categoryId || undefined,
       price: Number(price),
-      originalPrice: originalPrice ? Number(originalPrice) : undefined,
       stock: Number(stock),
       description: description.trim() || undefined,
       images: combinedImages,
@@ -200,7 +169,7 @@ export const AdminProductsPage: React.FC = () => {
     if (!editingProduct) return;
 
     const images = editImagesText
-      .split(/[\n,]/)
+      .split(/\r?\n/)
       .map((url) => url.trim())
       .filter(Boolean);
     const combinedImages = [...images, ...editSelectedImages]
@@ -211,7 +180,6 @@ export const AdminProductsPage: React.FC = () => {
         name: editName.trim(),
         categoryId: editCategoryId || undefined,
         price: Number(editPrice),
-        originalPrice: editOriginalPrice ? Number(editOriginalPrice) : undefined,
         stock: Number(editStock),
         description: editDescription.trim() || undefined,
         images: combinedImages,
@@ -287,25 +255,15 @@ export const AdminProductsPage: React.FC = () => {
               ))}
             </select>
 
-            <div className="grid grid-cols-2 gap-3">
-              <input
-                type="number"
-                required
-                min={0}
-                value={price}
-                onChange={(e) => setPrice(e.target.value)}
-                placeholder="Giá bán (đ) *"
-                className="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm"
-              />
-              <input
-                type="number"
-                min={0}
-                value={originalPrice}
-                onChange={(e) => setOriginalPrice(e.target.value)}
-                placeholder="Giá gốc"
-                className="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm"
-              />
-            </div>
+            <input
+              type="number"
+              required
+              min={0}
+              value={price}
+              onChange={(e) => setPrice(e.target.value)}
+              placeholder="Giá bán (đ) *"
+              className="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm"
+            />
 
             <input
               type="number"
@@ -337,41 +295,6 @@ export const AdminProductsPage: React.FC = () => {
                 className="w-full text-xs text-stone-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-orange-100 file:text-orange-700 file:font-semibold hover:file:bg-orange-200"
               />
               <p className="text-xs text-stone-500">Có thể chọn nhiều ảnh, mỗi ảnh tối đa 2MB.</p>
-
-              {publicImages.length > 0 && (
-                <div>
-                  <p className="text-sm font-semibold text-stone-700 mb-2">Ảnh trong thư mục public</p>
-                  <div className="grid grid-cols-4 gap-2">
-                    {publicImages.map((url) => {
-                      const selected = selectedImages.includes(url);
-                      return (
-                        <button
-                          type="button"
-                          key={url}
-                          onClick={() => togglePublicImage(url)}
-                          className={`relative aspect-square rounded-lg border p-1 bg-white cursor-pointer ${
-                            selected
-                              ? 'border-orange-600 ring-2 ring-orange-200'
-                              : 'border-stone-200 hover:border-orange-400'
-                          }`}
-                          title="Chọn ảnh từ thư mục public"
-                        >
-                          <img
-                            src={url}
-                            alt={url.split('/').pop()}
-                            className="w-full h-full object-contain"
-                          />
-                          {selected && (
-                            <span className="absolute top-1 right-1 w-5 h-5 rounded-full bg-orange-600 text-white text-xs flex items-center justify-center">
-                              ✓
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
 
               {selectedImages.length > 0 && (
                 <div className="grid grid-cols-4 gap-2">
@@ -526,7 +449,7 @@ export const AdminProductsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={resetForm}
-                className="w-9 h-9 rounded-lg border border-stone-200 text-stone-600 hover:bg-stone-100 cursor-pointer"
+                className="w-9 h-9 rounded-lg border border-stone-200 hover:border-amber-500 text-stone-700 cursor-pointer"
                 aria-label="Đóng cửa sổ sửa sản phẩm"
               >
                 ×
@@ -574,7 +497,7 @@ export const AdminProductsPage: React.FC = () => {
                   />
                 </div>
 
-                <div>
+                <div className="md:col-span-2">
                   <label className="block text-sm font-semibold text-stone-700 mb-1">Giá bán *</label>
                   <input
                     type="number"
@@ -582,17 +505,6 @@ export const AdminProductsPage: React.FC = () => {
                     min={0}
                     value={editPrice}
                     onChange={(e) => setEditPrice(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl border border-stone-300 text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-stone-700 mb-1">Giá gốc</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={editOriginalPrice}
-                    onChange={(e) => setEditOriginalPrice(e.target.value)}
                     className="w-full px-3 py-2.5 rounded-xl border border-stone-300 text-sm"
                   />
                 </div>
@@ -628,37 +540,6 @@ export const AdminProductsPage: React.FC = () => {
                   onChange={handleEditImageFiles}
                   className="w-full text-xs text-stone-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-orange-100 file:text-orange-700 file:font-semibold"
                 />
-
-                {publicImages.length > 0 && (
-                  <div>
-                    <p className="text-sm font-semibold text-stone-700 mb-2">Ảnh trong thư mục public</p>
-                    <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
-                      {publicImages.map((url) => {
-                        const selected = editSelectedImages.includes(url);
-                        return (
-                          <button
-                            type="button"
-                            key={url}
-                            onClick={() => toggleEditPublicImage(url)}
-                            className={`relative aspect-square rounded-lg border p-1 bg-white cursor-pointer ${
-                              selected
-                                ? 'border-orange-600 ring-2 ring-orange-200'
-                                : 'border-stone-200 hover:border-orange-400'
-                            }`}
-                            title="Chọn ảnh từ thư mục public"
-                          >
-                            <img src={url} alt={url.split('/').pop()} className="w-full h-full object-contain" />
-                            {selected && (
-                              <span className="absolute top-1 right-1 w-5 h-5 rounded-full bg-orange-600 text-white text-xs flex items-center justify-center">
-                                ✓
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
 
                 {editSelectedImages.length > 0 && (
                   <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">

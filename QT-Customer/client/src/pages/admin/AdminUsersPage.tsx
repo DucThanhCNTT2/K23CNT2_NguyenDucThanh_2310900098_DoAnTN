@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import axios from 'axios';
+import { Trash2 } from 'lucide-react';
 import axiosClient from '../../api/axiosClient';
 import type { AdminUserItem, UserRole } from '../../types';
 import { AdminLayout } from '../../components/AdminLayout';
@@ -92,6 +93,24 @@ export const AdminUsersPage: React.FC = () => {
     }
   };
 
+  const handleDeleteUser = async (user: AdminUserItem) => {
+    const confirmed = window.confirm(`Bạn có chắc muốn xóa tài khoản "${user.name}"?`);
+    if (!confirmed) return;
+
+    try {
+      await axiosClient.delete(`/users/${user._id}`);
+      setNotice({ type: 'success', text: 'Đã xóa tài khoản!' });
+      await loadUsers();
+    } catch (err: unknown) {
+      setNotice({
+        type: 'error',
+        text: axios.isAxiosError<{ message?: string }>(err)
+          ? err.response?.data?.message || 'Xóa tài khoản thất bại'
+          : 'Xóa tài khoản thất bại',
+      });
+    }
+  };
+
   return (
     <AdminLayout notice={notice} onClearNotice={() => setNotice(null)}>
       <div className="bg-white border border-stone-200 rounded-2xl p-6 space-y-4">
@@ -170,6 +189,7 @@ export const AdminUsersPage: React.FC = () => {
                   <th className="py-3 px-4">Email</th>
                   <th className="py-3 px-4">Điểm tích lũy</th>
                   <th className="py-3 pl-4">Vai trò</th>
+                  <th className="py-3 pl-4">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
@@ -193,6 +213,17 @@ export const AdminUsersPage: React.FC = () => {
                         <option value="staff">staff</option>
                         <option value="admin">admin</option>
                       </select>
+                    </td>
+                    <td className="py-3 pl-4">
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteUser(u)}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold cursor-pointer"
+                        title={`Xóa tài khoản ${u.name}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        Xóa
+                      </button>
                     </td>
                   </tr>
                 ))}

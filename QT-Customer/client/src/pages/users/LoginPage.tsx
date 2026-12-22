@@ -18,7 +18,13 @@ export const LoginPage: React.FC = () => {
     setSubmitting(true);
     try {
       const loggedInUser = await login(identifier.trim(), password);
-      navigate(loggedInUser.role === 'admin' ? '/admin' : '/', { replace: true });
+      const redirectPath =
+        loggedInUser.role === 'admin'
+          ? '/admin'
+          : loggedInUser.role === 'staff'
+            ? '/staff'
+            : '/';
+      navigate(redirectPath, { replace: true });
     } catch (err: unknown) {
       setError(
         axios.isAxiosError<{ message?: string }>(err)

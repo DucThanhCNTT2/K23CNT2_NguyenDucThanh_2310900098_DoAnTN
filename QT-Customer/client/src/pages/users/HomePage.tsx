@@ -26,7 +26,12 @@ export const HomePage: React.FC = () => {
           axiosClient.get('/categories').catch(() => ({ data: [] })),
         ]);
         setProducts(Array.isArray(prodRes.data) ? prodRes.data : prodRes.data.products || []);
-        setCategories(Array.isArray(catRes.data) ? catRes.data : catRes.data.categories || []);
+        const categoryList = Array.isArray(catRes.data) ? catRes.data : catRes.data.categories || [];
+        setCategories(
+          categoryList.filter(
+            (category: Category) => category.name.trim().toLowerCase() !== 'add your name in the body'
+          )
+        );
       } catch (err) {
         console.error(err);
       } finally {

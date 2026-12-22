@@ -5,7 +5,7 @@ import axiosClient from '../../api/axiosClient';
 import type { Product } from '../../types';
 import { StoreLayout } from '../../components/StoreLayout';
 import { useCart } from '../../context/CartContext';
-import { getProductPlaceholder } from '../../utils/imageFallback';
+import { getProductPlaceholder, isValidProductImage } from '../../utils/imageFallback';
 
 const formatVND = (n: number) => `${n.toLocaleString('vi-VN')}đ`;
 
@@ -58,15 +58,7 @@ export const ProductDetailPage: React.FC = () => {
     );
   }
 
-  const validImages = (product.images || []).filter((url) => {
-    if (!url) return false;
-    const trimmed = url.trim();
-    return (
-      trimmed.startsWith('/images/') ||
-      (trimmed.startsWith('http') && trimmed.includes('.') && !trimmed.includes('example.com')) ||
-      (trimmed.startsWith('data:image/') && trimmed !== 'data:image/jpeg;base64')
-    );
-  });
+  const validImages = (product.images || []).filter(isValidProductImage);
   const images = validImages.length > 0 ? validImages : [getProductPlaceholder(product.name)];
 
   const hasDiscount =

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ShoppingCart, User, Search, LogOut, Store } from 'lucide-react';
+import { ShoppingCart, User, Search, LogOut, Store, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 
@@ -66,6 +66,15 @@ export const StoreLayout: React.FC<StoreLayoutProps> = ({
 
             {user ? (
               <>
+                {user.role === 'admin' && (
+                  <Link
+                    to="/admin"
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-orange-700/80 hover:bg-orange-700 transition font-medium"
+                  >
+                    <ShieldCheck className="w-4 h-4 text-amber-300" />
+                    <span>Quản trị viên</span>
+                  </Link>
+                )}
                 <Link
                   to="/profile"
                   className="flex items-center gap-1.5 px-3 py-2 rounded-lg hover:bg-orange-700 transition font-medium"

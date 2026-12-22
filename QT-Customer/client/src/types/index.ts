@@ -22,6 +22,7 @@ export interface Product {
   _id: string;
   name: string;
   slug?: string;
+  barcode?: string;
   categoryId?: Category | string;
   price: number;
   originalPrice?: number;
@@ -99,4 +100,25 @@ export interface AdminUserItem {
   role: UserRole;
   loyaltyPoints?: number;
   createdAt?: string;
+}
+
+export interface WorkShift {
+  _id: string;
+  staffId?:
+    | {
+        _id: string;
+        name?: string;
+        phone?: string;
+        email?: string;
+        role?: string;
+      }
+    | string;
+  startTime: string;
+  endTime?: string;
+  startCash: number;
+  expectedCash?: number;
+  actualCash?: number;
+  revenue: number;
+  note?: string;
+  status: 'Open' | 'Closed';
 }

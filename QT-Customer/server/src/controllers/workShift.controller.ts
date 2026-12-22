@@ -1,6 +1,7 @@
 import { Request ,Response } from 'express';
 import { WorkShift } from '../models/WorkShift.model';
 import { Order } from '../models/Order.model';
+import { User } from '../models/User.model';
 import { AuthRequest } from '../middlewares/auth.middleware';
 //1 Mở ca làm việc
 export const openShift = async (req: AuthRequest, res: Response) => {
@@ -8,11 +9,18 @@ export const openShift = async (req: AuthRequest, res: Response) => {
         const staffId = req.user?.id;
         const { startCash = 0, note } = req.body;
 
-        // Kiểm tra xem nhân viên có ca nào đang mở không
-        const existingOpenShift = await WorkShift.findOne({ staffId: staffId as any, status: 'Open' });
+        // Không cho mở ca mới khi ca trước vẫn chưa được chốt.
+        const existingOpenShift = await WorkShift.findOne({ status: 'Open' }).sort({ startTime: 1 });
         if (existingOpenShift) {
-            return res.status(400).json({
-                message: 'Bạn đang có một ca làm việc chưa chốt. Vui lòng chốt ca trước khi mở ca mới!',
+            const previousStaff = await User.findById(existingOpenShift.staffId).select('name phone');
+            const isSameStaff = String(existingOpenShift.staffId) === staffId;
+            const staffName = previousStaff?.name || 'Nhân viên trước';
+            const startTime = new Date(existingOpenShift.startTime).toLocaleString('vi-VN');
+
+            return res.status(409).json({
+                message: isSameStaff
+                    ? `Bạn vẫn còn ca chưa chốt (mở lúc ${startTime}). Vui lòng chốt ca trước khi mở ca mới.`
+                    : `${staffName} vẫn chưa chốt ca đã mở lúc ${startTime}. Vui lòng liên hệ nhân viên đó chốt ca trước khi mở ca mới.`,
                 shift: existingOpenShift,
             });
         }

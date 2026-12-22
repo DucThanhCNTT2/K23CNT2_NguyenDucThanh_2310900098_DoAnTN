@@ -18,15 +18,16 @@ export const getProductPlaceholder = (name?: string): string => {
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 };
 
+export const isValidProductImage = (url: string): boolean => {
+  const trimmed = url.trim();
+  return (
+    trimmed.startsWith('/images/') ||
+    /^https?:\/\/\S+$/i.test(trimmed) ||
+    /^data:image\/[a-z0-9.+-]+;base64,[a-z0-9+/]+={0,2}$/i.test(trimmed)
+  );
+};
+
 export const resolveProductImage = (images?: string[], name?: string): string => {
-  const first = images?.find((url) => {
-    if (typeof url !== 'string') return false;
-    const trimmed = url.trim();
-    return (
-      trimmed.startsWith('/images/') ||
-      (trimmed.startsWith('http') && trimmed.includes('.') && !trimmed.includes('example.com')) ||
-      (trimmed.startsWith('data:image/') && trimmed !== 'data:image/jpeg;base64')
-    );
-  });
+  const first = images?.find((url) => typeof url === 'string' && isValidProductImage(url));
   return first || getProductPlaceholder(name);
 };

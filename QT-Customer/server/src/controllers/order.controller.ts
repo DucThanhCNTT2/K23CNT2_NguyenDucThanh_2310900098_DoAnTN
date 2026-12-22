@@ -5,11 +5,32 @@ import { Voucher } from '../models/Voucher.model';
 import { User } from '../models/User.model';
 import { AuthRequest } from '../middlewares/auth.middleware';
 
+const findCustomerByIdentifier = async (identifier?: unknown, legacyCustomerId?: unknown) => {
+    const normalizedIdentifier = typeof identifier === 'string' ? identifier.trim() : '';
+
+    if (normalizedIdentifier) {
+        const customer = await User.findOne({
+            $or: [
+                { phone: normalizedIdentifier },
+                { email: normalizedIdentifier.toLowerCase() },
+            ],
+        });
+        if (customer) return customer;
+    }
+
+    if (typeof legacyCustomerId === 'string' && /^[0-9a-fA-F]{24}$/.test(legacyCustomerId)) {
+        return User.findById(legacyCustomerId);
+    }
+
+    return null;
+};
+
 //1 Tạo hóa đơn bán hàng POS / đơn hàng mới
 export const createOrder = async (req: AuthRequest, res: Response) => {
     try {
         const{
             customerId,
+            customerIdentifier,
             orderItems,
             shippingAddress,
             voucherCode,
@@ -25,6 +46,30 @@ export const createOrder = async (req: AuthRequest, res: Response) => {
 
         if (isPOS && !['admin', 'staff'].includes(req.user?.role || '')) {
             return res.status(403).json({ message: 'Chỉ nhân viên hoặc quản trị viên mới được tạo hóa đơn POS!' });
+        }
+
+        const hasPosCustomerIdentifier = Boolean(
+            isPOS &&
+            (
+                (typeof customerIdentifier === 'string' && customerIdentifier.trim()) ||
+                (typeof customerId === 'string' && customerId.trim())
+            )
+        );
+
+        const posCustomer = hasPosCustomerIdentifier
+            ? await findCustomerByIdentifier(customerIdentifier, customerId)
+            : null;
+
+        if (hasPosCustomerIdentifier && !posCustomer) {
+            return res.status(404).json({
+                message: 'Không tìm thấy hội viên bằng số điện thoại hoặc email này!',
+            });
+        }
+
+        if (posCustomer && posCustomer.role !== 'member') {
+            return res.status(400).json({
+                message: 'Tài khoản này không phải tài khoản hội viên!',
+            });
         }
 
         const quantityByProduct = new Map<string, number>();
@@ -84,8 +129,11 @@ export const createOrder = async (req: AuthRequest, res: Response) => {
 
             //Kiểm tra điều kiện đối tượng hội viên
             if (voucher.targetRole === 'member') {
-                const orderCustomerId = isPOS ? customerId : req.user?.id;
-                const customer = orderCustomerId ? await User.findById(orderCustomerId) : null;
+                const customer = isPOS
+                    ? posCustomer
+                    : req.user?.id
+                        ? await User.findById(req.user.id)
+                        : null;
                 if (!customer || customer.role !== 'member') {
                     return res.status(403).json({ message: 'Mã giảm giá này chỉ dành riêng cho Hội viên thân thiết!' });
                 }
@@ -110,8 +158,8 @@ export const createOrder = async (req: AuthRequest, res: Response) => {
 
         //Bước C: Tạo đơn
         //Nếu bán tại quầy: mặc định status là đã thanh toán và hoàn thành
-        const orderCustomerId = isPOS ? customerId : req.user?.id;
-        if (!orderCustomerId) {
+        const orderCustomerId = isPOS ? posCustomer?._id : req.user?.id;
+        if (!isPOS && !orderCustomerId) {
             return res.status(400).json({ message: 'Không xác định được khách hàng của đơn hàng!' });
         }
 
