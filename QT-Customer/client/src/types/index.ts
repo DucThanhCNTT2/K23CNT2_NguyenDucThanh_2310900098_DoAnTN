@@ -24,6 +24,7 @@ export interface Product {
   slug?: string;
   barcode?: string;
   categoryId?: Category | string;
+  supplierId?: Supplier | string | null;
   price: number;
   originalPrice?: number;
   stock: number;
@@ -119,6 +120,7 @@ export interface WorkShift {
   expectedCash?: number;
   actualCash?: number;
   revenue: number;
+  difference?: number;
   note?: string;
   status: 'Open' | 'Closed';
 }

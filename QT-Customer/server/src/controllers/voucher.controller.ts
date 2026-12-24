@@ -37,6 +37,9 @@ export const createVoucher = async (req: Request, res: Response) => {
         if (!['fixed', 'percentage'].includes(discountType)) {
             return res.status(400).json({ message: 'Loại giảm giá không hợp lệ!' });
         }
+        if (targetRole !== undefined && !['all', 'member'].includes(targetRole)) {
+            return res.status(400).json({ message: 'Đối tượng sử dụng voucher không hợp lệ!' });
+        }
         if (!Number.isFinite(Number(discountValue)) || Number(discountValue) < 0) {
             return res.status(400).json({ message: 'Giá trị giảm giá không hợp lệ!' });
         }
@@ -154,6 +157,48 @@ export const updateVoucher = async (req: Request, res: Response) => {
         const updateData = { ...req.body };
         if (updateData.code) {
             updateData.code = updateData.code.toUpperCase().trim();
+        }
+        if (updateData.targetRole !== undefined && !['all', 'member'].includes(updateData.targetRole)) {
+            return res.status(400).json({ message: 'Đối tượng sử dụng voucher không hợp lệ!' });
+        }
+        if (updateData.discountType !== undefined && !['fixed', 'percentage'].includes(updateData.discountType)) {
+            return res.status(400).json({ message: 'Loại giảm giá không hợp lệ!' });
+        }
+        if (updateData.discountValue !== undefined) {
+            updateData.discountValue = Number(updateData.discountValue);
+            if (!Number.isFinite(updateData.discountValue) || updateData.discountValue < 0) {
+                return res.status(400).json({ message: 'Giá trị giảm giá không hợp lệ!' });
+            }
+            if (updateData.discountType === 'percentage' && updateData.discountValue > 100) {
+                return res.status(400).json({ message: 'Giá trị giảm theo phần trăm không được vượt quá 100%!' });
+            }
+        }
+        if (updateData.usageLimit !== undefined) {
+            updateData.usageLimit = Number(updateData.usageLimit);
+            if (!Number.isInteger(updateData.usageLimit) || updateData.usageLimit < 1) {
+                return res.status(400).json({ message: 'Giới hạn lượt sử dụng không hợp lệ!' });
+            }
+        }
+        if (updateData.minOrderValue !== undefined) {
+            updateData.minOrderValue = Number(updateData.minOrderValue);
+            if (!Number.isFinite(updateData.minOrderValue) || updateData.minOrderValue < 0) {
+                return res.status(400).json({ message: 'Giá trị đơn tối thiểu không hợp lệ!' });
+            }
+        }
+        if (updateData.startDate !== undefined) {
+            updateData.startDate = new Date(updateData.startDate);
+            if (Number.isNaN(updateData.startDate.getTime())) {
+                return res.status(400).json({ message: 'Ngày bắt đầu không hợp lệ!' });
+            }
+        }
+        if (updateData.endDate !== undefined) {
+            updateData.endDate = new Date(updateData.endDate);
+            if (Number.isNaN(updateData.endDate.getTime())) {
+                return res.status(400).json({ message: 'Ngày kết thúc không hợp lệ!' });
+            }
+        }
+        if (updateData.startDate && updateData.endDate && updateData.endDate <= updateData.startDate) {
+            return res.status(400).json({ message: 'Ngày kết thúc phải sau ngày bắt đầu!' });
         }
 
         const updated = await Voucher.findByIdAndUpdate(id, updateData, { new: true });

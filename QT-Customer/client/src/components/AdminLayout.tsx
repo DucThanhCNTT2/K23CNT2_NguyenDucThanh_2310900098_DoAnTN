@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   Package,
   Warehouse,
+  Truck,
   TicketPercent,
   Users,
   Store,
@@ -27,7 +28,8 @@ interface AdminLayoutProps {
 const ADMIN_NAV_ITEMS = [
   { to: '/admin', label: 'Tổng quan & Đơn hàng', icon: LayoutDashboard, end: true },
   { to: '/admin/products', label: 'Sản phẩm & Danh mục', icon: Package, end: false },
-  { to: '/admin/inventory', label: 'Nhà cung cấp & Kho', icon: Warehouse, end: false },
+  { to: '/admin/suppliers', label: 'Nhà cung cấp', icon: Truck, end: false },
+  { to: '/admin/inventory', label: 'Quản lý kho', icon: Warehouse, end: false },
   { to: '/admin/vouchers', label: 'Voucher', icon: TicketPercent, end: false },
   { to: '/admin/users', label: 'Quản lý tài khoản', icon: Users, end: false },
 ];
@@ -80,7 +82,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
           </div>
         </div>
 
-        {/* Navbar điều hướng 5 trang quản trị */}
+        {/* Thanh điều hướng quản trị */}
         <nav className="bg-orange-700 border-t border-orange-500/40">
           <div className="max-w-7xl mx-auto px-4 flex items-center gap-1.5 overflow-x-auto py-2 text-sm">
             {ADMIN_NAV_ITEMS.map((item) => {

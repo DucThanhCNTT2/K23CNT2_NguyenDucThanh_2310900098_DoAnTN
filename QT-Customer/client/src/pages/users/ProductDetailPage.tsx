@@ -170,11 +170,11 @@ export const ProductDetailPage: React.FC = () => {
                 ) : isLowStock ? (
                   <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-300 text-stone-900 text-sm font-bold">
                     <AlertTriangle className="w-4 h-4" />
-                    Sắp hết hàng — chỉ còn {product.stock} sản phẩm
+                    Sắp hết hàng
                   </div>
                 ) : (
                   <p className="text-sm text-stone-600">
-                    Tình trạng: <strong className="text-stone-900">Còn {product.stock} sản phẩm</strong>
+                    Tình trạng: <strong className="text-stone-900">Còn hàng</strong>
                   </p>
                 )}
               </div>

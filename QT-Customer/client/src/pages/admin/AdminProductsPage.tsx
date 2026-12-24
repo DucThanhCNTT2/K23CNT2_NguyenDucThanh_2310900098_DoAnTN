@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import axios from 'axios';
 import { Plus, Edit3, Trash2 } from 'lucide-react';
 import axiosClient from '../../api/axiosClient';
-import type { Category, Product } from '../../types';
+import type { Category, Product, Supplier } from '../../types';
 import { AdminLayout } from '../../components/AdminLayout';
 import type { AdminNotice } from '../../components/AdminLayout';
 import { resolveProductImage, getProductPlaceholder } from '../../utils/imageFallback';
@@ -16,12 +16,14 @@ const getApiErrorMessage = (err: unknown, fallback: string) =>
 export const AdminProductsPage: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [notice, setNotice] = useState<AdminNotice | null>(null);
 
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [editName, setEditName] = useState('');
   const [editCategoryId, setEditCategoryId] = useState('');
+  const [editSupplierId, setEditSupplierId] = useState('');
   const [editPrice, setEditPrice] = useState('');
   const [editStock, setEditStock] = useState('0');
   const [editDescription, setEditDescription] = useState('');
@@ -29,6 +31,7 @@ export const AdminProductsPage: React.FC = () => {
   const [editSelectedImages, setEditSelectedImages] = useState<string[]>([]);
   const [name, setName] = useState('');
   const [categoryId, setCategoryId] = useState('');
+  const [supplierId, setSupplierId] = useState('');
   const [price, setPrice] = useState('');
   const [stock, setStock] = useState('0');
   const [description, setDescription] = useState('');
@@ -36,16 +39,20 @@ export const AdminProductsPage: React.FC = () => {
   const [selectedImages, setSelectedImages] = useState<string[]>([]);
   const [catName, setCatName] = useState('');
   const [catDesc, setCatDesc] = useState('');
+  const [productSearch, setProductSearch] = useState('');
 
   const loadData = useCallback(async () => {
-    const [prodRes, catRes] = await Promise.all([
+    const [prodRes, catRes, supRes] = await Promise.all([
       axiosClient.get('/products').catch(() => ({ data: [] })),
       axiosClient.get('/categories').catch(() => ({ data: [] })),
+      axiosClient.get('/suppliers').catch(() => ({ data: [] })),
     ]);
     const prods = Array.isArray(prodRes.data) ? prodRes.data : prodRes.data.products || [];
     const cats = Array.isArray(catRes.data) ? catRes.data : catRes.data.categories || [];
+    const sups = Array.isArray(supRes.data) ? supRes.data : supRes.data.suppliers || [];
     setProducts(prods);
     setCategories(cats);
+    setSuppliers(sups);
     setCategoryId((current) => current || cats[0]?._id || '');
   }, []);
 
@@ -62,12 +69,14 @@ export const AdminProductsPage: React.FC = () => {
     setEditModalOpen(false);
     setEditName('');
     setEditCategoryId('');
+    setEditSupplierId('');
     setEditPrice('');
     setEditStock('0');
     setEditDescription('');
     setEditImagesText('');
     setEditSelectedImages([]);
     setName('');
+    setSupplierId('');
     setPrice('');
     setStock('0');
     setDescription('');
@@ -82,6 +91,9 @@ export const AdminProductsPage: React.FC = () => {
     setEditName(p.name);
     setEditCategoryId(
       typeof p.categoryId === 'object' && p.categoryId ? p.categoryId._id : p.categoryId || ''
+    );
+    setEditSupplierId(
+      typeof p.supplierId === 'object' && p.supplierId ? p.supplierId._id : p.supplierId || ''
     );
     setEditPrice(String(p.price));
     setEditStock(String(p.stock));
@@ -148,6 +160,7 @@ export const AdminProductsPage: React.FC = () => {
     const payload = {
       name: name.trim(),
       categoryId: categoryId || undefined,
+      supplierId: supplierId || undefined,
       price: Number(price),
       stock: Number(stock),
       description: description.trim() || undefined,
@@ -179,6 +192,7 @@ export const AdminProductsPage: React.FC = () => {
       await axiosClient.put(`/products/${editingProduct._id}`, {
         name: editName.trim(),
         categoryId: editCategoryId || undefined,
+        supplierId: editSupplierId || null,
         price: Number(editPrice),
         stock: Number(editStock),
         description: editDescription.trim() || undefined,
@@ -219,6 +233,24 @@ export const AdminProductsPage: React.FC = () => {
     }
   };
 
+  const handleDeleteCategory = async (id: string) => {
+    try {
+      await axiosClient.delete(`/categories/${id}`);
+      setNotice({ type: 'success', text: 'Đã xóa danh mục!' });
+      await loadData();
+    } catch (err: unknown) {
+      setNotice({ type: 'error', text: getApiErrorMessage(err, 'Xóa danh mục thất bại') });
+    }
+  };
+
+  const normalizedProductSearch = productSearch
+    .trim()
+    .normalize('NFC')
+    .toLocaleLowerCase('vi-VN');
+  const filteredProducts = products.filter((product) =>
+    product.name.normalize('NFC').toLocaleLowerCase('vi-VN').includes(normalizedProductSearch)
+  );
+
   return (
     <AdminLayout notice={notice} onClearNotice={() => setNotice(null)}>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -251,6 +283,19 @@ export const AdminProductsPage: React.FC = () => {
               {categories.map((c) => (
                 <option key={c._id} value={c._id}>
                   {c.name}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={supplierId}
+              onChange={(e) => setSupplierId(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm bg-white"
+            >
+              <option value="">-- Chọn nhà cung cấp --</option>
+              {suppliers.map((supplier) => (
+                <option key={supplier._id} value={supplier._id}>
+                  {supplier.name} — {supplier.phone}
                 </option>
               ))}
             </select>
@@ -370,14 +415,23 @@ export const AdminProductsPage: React.FC = () => {
               Tạo danh mục
             </button>
           </form>
+
         </div>
 
-        <div className="lg:col-span-2 bg-white border border-stone-200 rounded-2xl p-5 space-y-4">
+        <div className="lg:col-span-2 space-y-6">
+          <div className="bg-white border border-stone-200 rounded-2xl p-5 space-y-4">
           <h2 className="font-bold text-lg text-stone-900">
-            Danh sách sản phẩm ({products.length})
+            Danh sách sản phẩm ({filteredProducts.length}/{products.length})
           </h2>
-          <div className="divide-y divide-stone-100">
-            {products.map((p) => (
+          <input
+            type="search"
+            value={productSearch}
+            onChange={(e) => setProductSearch(e.target.value)}
+            placeholder="Tìm kiếm sản phẩm theo tên..."
+            className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm"
+          />
+          <div className="divide-y divide-stone-100 max-h-[65vh] overflow-y-auto pr-2">
+            {filteredProducts.map((p) => (
               <div key={p._id} className="py-3.5 flex items-center justify-between gap-4 text-sm">
                 <div className="flex items-center gap-3 min-w-0">
                   <img
@@ -424,6 +478,41 @@ export const AdminProductsPage: React.FC = () => {
                 </div>
               </div>
             ))}
+            {!filteredProducts.length && (
+              <p className="py-8 text-center text-sm text-stone-500">
+                Không tìm thấy sản phẩm phù hợp.
+              </p>
+            )}
+          </div>
+          </div>
+
+          <div className="bg-white border border-stone-200 rounded-2xl p-5 space-y-3">
+            <h2 className="font-bold text-lg text-stone-900">
+              Danh sách danh mục ({categories.length})
+            </h2>
+            <div className="max-h-48 overflow-y-auto divide-y divide-stone-100 pr-1">
+              {categories.map((category) => (
+                <div key={category._id} className="py-2.5 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-stone-900 truncate">{category.name}</p>
+                    {category.description && (
+                      <p className="text-xs text-stone-500 truncate">{category.description}</p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteCategory(category._id)}
+                    className="p-1.5 rounded-lg border border-stone-200 hover:border-red-400 text-red-600 cursor-pointer shrink-0"
+                    aria-label={`Xóa danh mục ${category.name}`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+              {!categories.length && (
+                <p className="py-4 text-xs text-stone-500">Chưa có danh mục nào.</p>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -480,6 +569,22 @@ export const AdminProductsPage: React.FC = () => {
                     {categories.map((category) => (
                       <option key={category._id} value={category._id}>
                         {category.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-stone-700 mb-1">Nhà cung cấp</label>
+                  <select
+                    value={editSupplierId}
+                    onChange={(e) => setEditSupplierId(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl border border-stone-300 text-sm bg-white"
+                  >
+                    <option value="">-- Chọn nhà cung cấp --</option>
+                    {suppliers.map((supplier) => (
+                      <option key={supplier._id} value={supplier._id}>
+                        {supplier.name} — {supplier.phone}
                       </option>
                     ))}
                   </select>

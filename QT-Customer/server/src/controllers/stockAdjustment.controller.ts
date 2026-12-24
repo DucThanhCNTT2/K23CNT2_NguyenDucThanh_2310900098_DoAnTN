@@ -66,7 +66,7 @@ export const getStockAdjustments = async (req: Request, res: Response) => {
         const adjustments = await StockAdjustment.find()
             .populate('staffId', 'name email role')
             .populate('items.productId', 'name stock')
-            .sort({ createAt: -1});
+            .sort({ createdAt: -1 });
 
         res.status(200).json(adjustments);
     }catch (error: any) {

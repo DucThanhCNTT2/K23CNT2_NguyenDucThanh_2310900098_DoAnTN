@@ -79,12 +79,14 @@ export const closeShift = async (req: AuthRequest, res: Response) => {
             .reduce((sum, order) => sum + (order.finalPrice || 0), 0);
 
         const expectedCash = shift.startCash + cashOrdersTotal;
-        const difference = actualCash - expectedCash;
+        // Tiền chốt ca = Doanh thu ca - Tiền mặt thực tế
+        const difference = revenue - actualCash;
 
         shift.endTime = endTime;
         shift.revenue = revenue;
         shift.expectedCash = expectedCash;
         shift.actualCash = actualCash;
+        shift.difference = difference;
         shift.status = 'Closed';
         if (note !== undefined) {
             shift.note = note;

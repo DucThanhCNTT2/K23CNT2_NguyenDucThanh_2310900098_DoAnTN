@@ -184,12 +184,12 @@ export const StaffShiftsPage: React.FC = () => {
 
             {lastDiff !== null && (
               <div className="p-3 rounded-xl bg-amber-300/70 text-stone-900 text-xs font-bold">
-                Chênh lệch chốt ca gần nhất:{' '}
+                Chênh lệch tiền chốt ca:{' '}
                 {lastDiff === 0
                   ? 'Khớp (0đ)'
                   : lastDiff > 0
-                  ? `Thừa +${formatVND(lastDiff)}`
-                  : `Thiếu ${formatVND(lastDiff)}`}
+                  ? `Thiếu ${formatVND(lastDiff)}`
+                  : `Thừa +${formatVND(Math.abs(lastDiff))}`}
               </div>
             )}
           </form>
@@ -206,6 +206,7 @@ export const StaffShiftsPage: React.FC = () => {
                   <th className="py-3 px-4">Đầu ca</th>
                   <th className="py-3 px-4">Doanh thu ca</th>
                   <th className="py-3 px-4">Tiền thực tế</th>
+                  <th className="py-3 px-4">Chênh lệch</th>
                   <th className="py-3 pl-4">Trạng thái</th>
                 </tr>
               </thead>
@@ -219,6 +220,15 @@ export const StaffShiftsPage: React.FC = () => {
                     <td className="py-3 px-4 font-bold text-orange-600">{formatVND(s.revenue)}</td>
                     <td className="py-3 px-4 font-semibold">
                       {s.status === 'Closed' ? formatVND(s.actualCash || 0) : '—'}
+                    </td>
+                    <td className="py-3 px-4 font-semibold">
+                      {s.status === 'Closed'
+                        ? s.difference === undefined || s.difference === 0
+                          ? 'Khớp'
+                          : s.difference > 0
+                            ? `Thiếu ${formatVND(s.difference)}`
+                            : `Thừa ${formatVND(Math.abs(s.difference))}`
+                        : '—'}
                     </td>
                     <td className="py-3 pl-4">
                       <span

@@ -6,10 +6,10 @@ import {AuthRequest} from '../middlewares/auth.middleware';
 //1 Tạo phiếu nhập kho mới từ nhà cung cấp
 export const createPurchaseOrder = async (req: AuthRequest, res: Response) => {
     try {
-        const {supplierId, items, note} = req.body;
+        let {supplierId, items, note} = req.body;
         const staffId = req.user?.id;
 
-        if (!supplierId || !items || !items.length) {
+        if (!items || !items.length) {
             return res.status(400).json({ message: 'Vui lòng cung cấp nhà cung cấp và danh sách sản phẩm nhập!'});
         }
         for (const item of items) {
@@ -27,7 +27,31 @@ export const createPurchaseOrder = async (req: AuthRequest, res: Response) => {
             if (!product) {
                 return res.status(404).json({ message: `Không tìm thấy sản phẩm với ID: ${item.productId}` });
             }
+
+            let detectedSupplierId = product.supplierId?.toString();
+            if (!detectedSupplierId) {
+                const previousOrder: any = await (PurchaseOrder.findOne as any)({
+                    'items.productId': product._id,
+                }).sort({ createdAt: -1 });
+                detectedSupplierId = previousOrder?.supplierId?.toString();
+            }
+
+            if (detectedSupplierId) {
+                if (supplierId && String(supplierId) !== detectedSupplierId) {
+                    return res.status(400).json({
+                        message: `Sản phẩm ${product.name} thuộc nhà cung cấp đã được thiết lập trước đó. Không thể nhập từ nhà cung cấp khác!`,
+                    });
+                }
+                supplierId = detectedSupplierId;
+                await Product.findByIdAndUpdate(product._id, { supplierId: detectedSupplierId });
+            } else if (supplierId) {
+                await Product.findByIdAndUpdate(product._id, { supplierId });
+            }
             totalAmount += item.quantity * item.importPrice;
+        }
+
+        if (!supplierId) {
+            return res.status(400).json({ message: 'Vui lòng chọn nhà cung cấp cho sản phẩm nhập kho!' });
         }
 
         //Tạo phiếu nhập kho

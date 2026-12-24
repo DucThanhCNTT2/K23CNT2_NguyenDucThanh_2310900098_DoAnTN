@@ -14,7 +14,7 @@ const createSlug = (str: string) => {
 //1 Thêm sản phẩm mới
 export const createProduct = async (req: Request, res: Response) => {
     try {
-        const { name, categoryId, price, stock, images, description, isFeatured } = req.body;
+        const { name, categoryId, supplierId, price, stock, images, description, isFeatured } = req.body;
         if (!name || !String(name).trim() || !categoryId) {
             return res.status(400).json({ message: 'Vui lòng nhập tên, danh mục và các thông tin bắt buộc!' });
         }
@@ -35,6 +35,7 @@ export const createProduct = async (req: Request, res: Response) => {
             name,
             slug,
             categoryId,
+            supplierId: supplierId || null,
             price,
             stock,
             images,
@@ -63,7 +64,10 @@ export const getProducts = async (req: Request, res: Response) => {
             query.name = { $regex: search, $options: 'i' };
         }
 
-        const products = await Product.find(query).populate('categoryId', 'name slug').sort({ createdAt: -1});
+        const products = await Product.find(query)
+            .populate('categoryId', 'name slug')
+            .populate('supplierId', 'name phone')
+            .sort({ createdAt: -1});
         res.status(200).json(products);
     }catch (error: any) {
         res.status(500).json({ message: 'Lỗi server!', error: error.message });
@@ -74,7 +78,9 @@ export const getProducts = async (req: Request, res: Response) => {
 export const getProductById = async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const product = await Product.findById(id).populate('categoryId', 'name slug');
+        const product = await Product.findById(id)
+            .populate('categoryId', 'name slug')
+            .populate('supplierId', 'name phone');
         if (!product) {
             return res.status(404).json({ message: 'Không tìm thấy sản phẩm!' });
         }
@@ -88,9 +94,9 @@ export const getProductById = async (req: Request, res: Response) => {
 export const updateProduct = async (req: Request, res: Response) => {
     try {
         const {id} = req.params;
-        const { name, categoryId, price, stock, images, description, isFeatured } = req.body;
+        const { name, categoryId, supplierId, price, stock, images, description, isFeatured } = req.body;
 
-        let updateData: any = { categoryId, price, stock, images, description, isFeatured };
+            let updateData: any = { categoryId, supplierId: supplierId || null, price, stock, images, description, isFeatured };
         if (name) {
             updateData.name = name;
             updateData.slug = createSlug(name);

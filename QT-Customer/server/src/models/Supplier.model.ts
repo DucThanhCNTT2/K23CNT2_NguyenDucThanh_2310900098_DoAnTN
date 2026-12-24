@@ -6,8 +6,6 @@ export interface ISupplier extends Document {
   phone: string;
   email?: string;
   address?: string;
-  createdAt: Date;
-  updatedAt: Date;
 }
 
 const supplierSchema = new Schema<ISupplier>(

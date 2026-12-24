@@ -3,7 +3,7 @@ import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
   ShoppingBag,
   Clock,
-  PackagePlus,
+  PackageMinus,
   Store,
   LogOut,
   CheckCircle2,
@@ -25,7 +25,7 @@ interface StaffLayoutProps {
 const STAFF_NAV_ITEMS = [
   { to: '/staff', label: 'Bán hàng POS', icon: ShoppingBag, end: true },
   { to: '/staff/shifts', label: 'Quản lý ca làm việc', icon: Clock, end: false },
-  { to: '/staff/purchase-orders', label: 'Nhập kho', icon: PackagePlus, end: false },
+  { to: '/staff/inventory', label: 'Nhập / Xuất kho', icon: PackageMinus, end: false },
 ];
 
 export const StaffLayout: React.FC<StaffLayoutProps> = ({

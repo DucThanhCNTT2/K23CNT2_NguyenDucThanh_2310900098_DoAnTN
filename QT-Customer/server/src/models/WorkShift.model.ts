@@ -8,6 +8,7 @@ export interface IWorkShift extends Document {
   expectedCash?: number;              // Tiền mặt dự kiến trong hệ thống
   actualCash?: number;                // Tiền mặt thực tế đếm được khi chốt ca
   revenue: number;                    // Tổng doanh thu trong ca
+  difference?: number;                // Doanh thu ca - tiền mặt thực tế
   note?: string;                      // Ghi chú chênh lệch
   status: 'Open' | 'Closed';          // Trạng thái ca làm việc
   createdAt: Date;
@@ -23,6 +24,7 @@ const workShiftSchema = new Schema<IWorkShift>(
     expectedCash: { type: Number, default: 0 },
     actualCash: { type: Number, default: 0 },
     revenue: { type: Number, default: 0 },
+    difference: { type: Number, default: 0 },
     note: { type: String },
     status: { type: String, enum: ['Open', 'Closed'], default: 'Open' },
   },

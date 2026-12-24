@@ -1,25 +1,70 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import axios from 'axios';
-import { Trash2 } from 'lucide-react';
 import axiosClient from '../../api/axiosClient';
 import type { Product, Supplier } from '../../types';
 import { AdminLayout } from '../../components/AdminLayout';
 import type { AdminNotice } from '../../components/AdminLayout';
+
+type ProductReference = { _id: string; name: string } | string | null;
+type PersonReference = { name?: string } | string | null;
+
+interface InventoryLine {
+  productId: ProductReference;
+  quantity: number;
+}
+
+interface PurchaseOrderRecord {
+  _id: string;
+  createdAt: string;
+  supplierId: PersonReference;
+  staffId: PersonReference;
+  items: InventoryLine[];
+  totalAmount: number;
+}
+
+interface StockAdjustmentRecord {
+  _id: string;
+  createdAt: string;
+  staffId: PersonReference;
+  items: InventoryLine[];
+  reason: string;
+  type: 'IN' | 'OUT';
+}
+
+interface SalesOrderRecord {
+  _id: string;
+  createdAt: string;
+  updatedAt: string;
+  orderStatus: string;
+  orderItems: InventoryLine[];
+  totalPrice: number;
+}
+
+interface InventoryHistoryRow {
+  id: string;
+  createdAt: string;
+  type: string;
+  staff: string;
+  description: string;
+  items: InventoryLine[];
+  totalAmount?: number;
+}
 
 const getApiErrorMessage = (err: unknown, fallback: string) =>
   axios.isAxiosError<{ message?: string }>(err)
     ? err.response?.data?.message || fallback
     : fallback;
 
+const getReferenceName = (reference: PersonReference) =>
+  typeof reference === 'string' ? reference : reference?.name || '—';
+
 export const AdminInventoryPage: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrderRecord[]>([]);
+  const [adjustments, setAdjustments] = useState<StockAdjustmentRecord[]>([]);
+  const [orders, setOrders] = useState<SalesOrderRecord[]>([]);
   const [notice, setNotice] = useState<AdminNotice | null>(null);
-
-  const [supName, setSupName] = useState('');
-  const [supPhone, setSupPhone] = useState('');
-  const [supEmail, setSupEmail] = useState('');
-  const [supAddress, setSupAddress] = useState('');
 
   const [poSupplierId, setPoSupplierId] = useState('');
   const [poProductId, setPoProductId] = useState('');
@@ -32,17 +77,34 @@ export const AdminInventoryPage: React.FC = () => {
   const [adjReason, setAdjReason] = useState('');
 
   const loadData = useCallback(async () => {
-    const [prodRes, supRes] = await Promise.all([
-      axiosClient.get('/products').catch(() => ({ data: [] })),
-      axiosClient.get('/suppliers').catch(() => ({ data: [] })),
-    ]);
-    const prods = Array.isArray(prodRes.data) ? prodRes.data : prodRes.data.products || [];
-    const sups = Array.isArray(supRes.data) ? supRes.data : supRes.data.suppliers || [];
-    setProducts(prods);
-    setSuppliers(sups);
-    setPoSupplierId((current) => current || sups[0]?._id || '');
-    setPoProductId((current) => current || prods[0]?._id || '');
-    setAdjProductId((current) => current || prods[0]?._id || '');
+    try {
+      const [prodRes, supRes, purchaseRes, adjustmentRes, orderRes] = await Promise.all([
+        axiosClient.get<Product[] | { products?: Product[] }>('/products'),
+        axiosClient.get<Supplier[] | { suppliers?: Supplier[] }>('/suppliers'),
+        axiosClient.get<PurchaseOrderRecord[]>('/purchase-orders'),
+        axiosClient.get<StockAdjustmentRecord[]>('/stock-adjustments'),
+        axiosClient.get<SalesOrderRecord[]>('/orders'),
+      ]);
+      const prods = Array.isArray(prodRes.data) ? prodRes.data : prodRes.data.products || [];
+      const sups = Array.isArray(supRes.data) ? supRes.data : supRes.data.suppliers || [];
+      setProducts(prods);
+      setSuppliers(sups);
+      setPurchaseOrders(purchaseRes.data);
+      setAdjustments(adjustmentRes.data);
+      setOrders(orderRes.data);
+      const firstProductSupplier = prods[0]?.supplierId;
+      const firstDetectedSupplierId =
+        typeof firstProductSupplier === 'object' && firstProductSupplier
+          ? firstProductSupplier._id
+          : typeof firstProductSupplier === 'string'
+            ? firstProductSupplier
+            : '';
+      setPoSupplierId((current) => firstDetectedSupplierId || current || sups[0]?._id || '');
+      setPoProductId((current) => current || prods[0]?._id || '');
+      setAdjProductId((current) => current || prods[0]?._id || '');
+    } catch (err: unknown) {
+      setNotice({ type: 'error', text: getApiErrorMessage(err, 'Không thể tải dữ liệu kho') });
+    }
   }, []);
 
   useEffect(() => {
@@ -52,36 +114,6 @@ export const AdminInventoryPage: React.FC = () => {
 
     return () => window.clearTimeout(timeoutId);
   }, [loadData]);
-
-  const handleCreateSupplier = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      await axiosClient.post('/suppliers', {
-        name: supName.trim(),
-        phone: supPhone.trim(),
-        email: supEmail.trim() || undefined,
-        address: supAddress.trim() || undefined,
-      });
-      setSupName('');
-      setSupPhone('');
-      setSupEmail('');
-      setSupAddress('');
-      setNotice({ type: 'success', text: 'Đã thêm nhà cung cấp!' });
-      loadData();
-    } catch (err: unknown) {
-      setNotice({ type: 'error', text: getApiErrorMessage(err, 'Thêm thất bại') });
-    }
-  };
-
-  const handleDeleteSupplier = async (id: string) => {
-    try {
-      await axiosClient.delete(`/suppliers/${id}`);
-      setNotice({ type: 'success', text: 'Đã xóa nhà cung cấp!' });
-      loadData();
-    } catch (err: unknown) {
-      setNotice({ type: 'error', text: getApiErrorMessage(err, 'Xóa thất bại') });
-    }
-  };
 
   const handlePurchaseOrder = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -98,7 +130,7 @@ export const AdminInventoryPage: React.FC = () => {
         status: 'Completed',
       });
       setNotice({ type: 'success', text: 'Đã lập phiếu nhập kho và cộng tồn kho!' });
-      loadData();
+      await loadData();
     } catch (err: unknown) {
       setNotice({ type: 'error', text: getApiErrorMessage(err, 'Nhập kho thất bại') });
     }
@@ -114,11 +146,55 @@ export const AdminInventoryPage: React.FC = () => {
       });
       setAdjReason('');
       setNotice({ type: 'success', text: 'Đã điều chỉnh tồn kho!' });
-      loadData();
+      await loadData();
     } catch (err: unknown) {
       setNotice({ type: 'error', text: getApiErrorMessage(err, 'Điều chỉnh thất bại') });
     }
   };
+
+  const history: InventoryHistoryRow[] = [
+    ...purchaseOrders.map((order) => ({
+      id: `purchase-${order._id}`,
+      createdAt: order.createdAt,
+      type: 'Nhập kho',
+      staff: getReferenceName(order.staffId),
+      description: `Nhà cung cấp: ${getReferenceName(order.supplierId)}`,
+      items: order.items,
+      totalAmount: order.totalAmount,
+    })),
+    ...adjustments.map((adjustment) => ({
+      id: `adjustment-${adjustment._id}`,
+      createdAt: adjustment.createdAt,
+      type: adjustment.type === 'OUT' ? 'Xuất kho' : 'Điều chỉnh tăng',
+      staff: getReferenceName(adjustment.staffId),
+      description: adjustment.reason,
+      items: adjustment.items,
+    })),
+    ...orders.flatMap((order) => {
+      const entries: InventoryHistoryRow[] = [
+        {
+          id: `sale-${order._id}`,
+          createdAt: order.createdAt,
+          type: 'Xuất bán',
+          staff: '—',
+          description: `Đơn hàng #${order._id} · ${order.orderStatus}`,
+          items: order.orderItems,
+          totalAmount: order.totalPrice,
+        },
+      ];
+      if (order.orderStatus === 'Cancelled') {
+        entries.push({
+          id: `restock-${order._id}`,
+          createdAt: order.updatedAt,
+          type: 'Hoàn kho',
+          staff: '—',
+          description: `Hoàn tồn kho do hủy đơn #${order._id}`,
+          items: order.orderItems,
+        });
+      }
+      return entries;
+    }),
+  ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
   return (
     <AdminLayout notice={notice} onClearNotice={() => setNotice(null)}>
@@ -129,6 +205,7 @@ export const AdminInventoryPage: React.FC = () => {
         >
           <h1 className="text-lg font-bold text-stone-900">Phiếu nhập kho</h1>
           <select
+            required
             value={poSupplierId}
             onChange={(e) => setPoSupplierId(e.target.value)}
             className="w-full px-3 py-2.5 rounded-xl border border-stone-300 text-sm bg-white"
@@ -140,8 +217,18 @@ export const AdminInventoryPage: React.FC = () => {
             ))}
           </select>
           <select
+            required
             value={poProductId}
-            onChange={(e) => setPoProductId(e.target.value)}
+            onChange={(e) => {
+              const selectedProductId = e.target.value;
+              setPoProductId(selectedProductId);
+              const selectedProduct = products.find((product) => product._id === selectedProductId);
+              const supplierRef = selectedProduct?.supplierId;
+              const detectedSupplierId =
+                typeof supplierRef === 'object' && supplierRef ? supplierRef._id :
+                typeof supplierRef === 'string' ? supplierRef : '';
+              if (detectedSupplierId) setPoSupplierId(detectedSupplierId);
+            }}
             className="w-full px-3 py-2.5 rounded-xl border border-stone-300 text-sm bg-white"
           >
             {products.map((p) => (
@@ -172,7 +259,8 @@ export const AdminInventoryPage: React.FC = () => {
           </div>
           <button
             type="submit"
-            className="w-full py-3 rounded-xl bg-amber-400 hover:bg-amber-500 text-stone-900 font-bold text-sm cursor-pointer"
+            disabled={!poSupplierId || !poProductId}
+            className="w-full py-3 rounded-xl bg-amber-400 hover:bg-amber-500 text-stone-900 font-bold text-sm cursor-pointer disabled:opacity-50"
           >
             Xác nhận nhập kho
           </button>
@@ -223,76 +311,86 @@ export const AdminInventoryPage: React.FC = () => {
           />
           <button
             type="submit"
-            className="w-full py-3 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-sm cursor-pointer"
+            disabled={!adjProductId}
+            className="w-full py-3 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-sm cursor-pointer disabled:opacity-50"
           >
             Lưu điều chỉnh
           </button>
         </form>
 
-        <div className="lg:col-span-2 bg-white border border-stone-200 rounded-2xl p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
-          <form onSubmit={handleCreateSupplier} className="space-y-3">
-            <h2 className="font-bold text-base text-stone-900">Thêm nhà cung cấp</h2>
-            <input
-              type="text"
-              required
-              value={supName}
-              onChange={(e) => setSupName(e.target.value)}
-              placeholder="Tên nhà cung cấp *"
-              className="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm"
-            />
-            <input
-              type="tel"
-              required
-              value={supPhone}
-              onChange={(e) => setSupPhone(e.target.value)}
-              placeholder="Số điện thoại *"
-              className="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm"
-            />
-            <input
-              type="email"
-              value={supEmail}
-              onChange={(e) => setSupEmail(e.target.value)}
-              placeholder="Email"
-              className="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm"
-            />
-            <input
-              type="text"
-              value={supAddress}
-              onChange={(e) => setSupAddress(e.target.value)}
-              placeholder="Địa chỉ"
-              className="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm"
-            />
-            <button
-              type="submit"
-              className="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-stone-900 font-bold text-sm cursor-pointer"
-            >
-              Thêm nhà cung cấp
-            </button>
-          </form>
-
-          <div className="space-y-2.5">
-            <h2 className="font-bold text-base text-stone-900">
-              Nhà cung cấp ({suppliers.length})
-            </h2>
-            <div className="divide-y divide-stone-100 max-h-64 overflow-y-auto">
-              {suppliers.map((s) => (
-                <div key={s._id} className="py-2.5 flex items-center justify-between text-sm">
-                  <div>
-                    <p className="font-semibold text-stone-900">{s.name}</p>
-                    <p className="text-xs text-stone-500">{s.phone}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteSupplier(s._id)}
-                    className="p-1.5 text-orange-600 hover:bg-orange-50 rounded-lg cursor-pointer"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              ))}
-            </div>
+        <section className="lg:col-span-2 bg-white border border-stone-200 rounded-2xl p-6 space-y-4">
+          <div>
+            <h2 className="text-lg font-bold text-stone-900">Lịch sử nhập / xuất kho</h2>
+            <p className="text-xs text-stone-500 mt-1">
+              Gồm phiếu nhập, điều chỉnh kho, đơn hàng bán ra và hàng hoàn kho khi hủy đơn.
+            </p>
           </div>
-        </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] text-sm text-left border-collapse">
+              <thead>
+                <tr className="border-b border-stone-200 text-stone-500 text-xs uppercase">
+                  <th className="py-3 pr-4">Thời gian</th>
+                  <th className="py-3 px-4">Loại phiếu</th>
+                  <th className="py-3 px-4">Sản phẩm / số lượng</th>
+                  <th className="py-3 px-4">Người thực hiện</th>
+                  <th className="py-3 px-4">Thông tin</th>
+                  <th className="py-3 pl-4 text-right">Thành tiền</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-100">
+                {history.map((entry) => (
+                  <tr key={entry.id} className="align-top">
+                    <td className="py-3 pr-4 whitespace-nowrap text-stone-600">
+                      {new Date(entry.createdAt).toLocaleString('vi-VN')}
+                    </td>
+                    <td className="py-3 px-4">
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                          entry.type === 'Nhập kho'
+                            || entry.type === 'Hoàn kho'
+                            ? 'bg-green-50 text-green-700'
+                            : entry.type === 'Xuất kho' || entry.type === 'Xuất bán'
+                              ? 'bg-orange-50 text-orange-700'
+                              : 'bg-amber-50 text-amber-700'
+                        }`}
+                      >
+                        {entry.type}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4">
+                      {entry.items.map((item, index) => {
+                        const productName =
+                          typeof item.productId === 'string'
+                            ? products.find((product) => product._id === item.productId)?.name ||
+                              'Sản phẩm'
+                            : item.productId?.name || 'Sản phẩm';
+                        return (
+                          <p key={`${entry.id}-${index}`} className="text-stone-700">
+                            {productName} × {item.quantity}
+                          </p>
+                        );
+                      })}
+                    </td>
+                    <td className="py-3 px-4 text-stone-700">{entry.staff}</td>
+                    <td className="py-3 px-4 text-stone-600">{entry.description}</td>
+                    <td className="py-3 pl-4 text-right whitespace-nowrap text-stone-700">
+                      {entry.totalAmount !== undefined
+                        ? `${entry.totalAmount.toLocaleString('vi-VN')}đ`
+                        : '—'}
+                    </td>
+                  </tr>
+                ))}
+                {!history.length && (
+                  <tr>
+                    <td colSpan={6} className="py-8 text-center text-stone-500">
+                      Chưa có lịch sử nhập / xuất kho.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
       </div>
     </AdminLayout>
   );

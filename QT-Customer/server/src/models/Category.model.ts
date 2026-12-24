@@ -4,8 +4,6 @@ export interface ICategory extends Document {
   name: string;
   slug: string;
   description?: string;
-  createdAt: Date;
-  updatedAt: Date;
 }
 
 const categorySchema = new Schema<ICategory>(
